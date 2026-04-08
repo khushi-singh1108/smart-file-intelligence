@@ -1,0 +1,9 @@
+# Smart File Intelligence System — Python 3.9+
+
+flask>=3.0.0
+
+# OpenAI-based filename classification (classifier.py); install to enable API path
+openai>=1.40.0
+
+# Build Windows .exe (for GitHub Releases)
+pyinstaller>=6.0.0

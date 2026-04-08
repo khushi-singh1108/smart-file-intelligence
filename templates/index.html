@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Smart File Intelligence</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  </head>
+  <body>
+    <main class="wrap">
+      <h1>Smart File Intelligence</h1>
+      <p class="lead">
+        Upload files from your computer. They will be sorted into categories
+        (Career, Finance, Study, Images, …), renamed with a timestamp, and
+        packed into a zip you can download.
+      </p>
+
+      <form id="form" class="card">
+        <label class="file-label">
+          <span class="btn secondary">Choose files</span>
+          <input
+            type="file"
+            id="files"
+            name="files"
+            multiple
+            required
+          />
+        </label>
+        <p id="file-hint" class="hint">No files selected.</p>
+
+        <button type="submit" class="btn primary" id="btn-go" disabled>
+          Start organizing
+        </button>
+      </form>
+
+      <section id="status" class="card hidden" aria-live="polite">
+        <h2>Status</h2>
+        <p id="status-msg"></p>
+        <pre id="status-detail" class="detail"></pre>
+        <a id="download-link" class="btn primary hidden" href="#" download
+          >Download organized zip</a
+        >
+      </section>
+    </main>
+    <script>
+      const form = document.getElementById("form");
+      const filesInput = document.getElementById("files");
+      const fileHint = document.getElementById("file-hint");
+      const btnGo = document.getElementById("btn-go");
+      const statusBox = document.getElementById("status");
+      const statusMsg = document.getElementById("status-msg");
+      const statusDetail = document.getElementById("status-detail");
+      const downloadLink = document.getElementById("download-link");
+
+      function updateHint() {
+        const n = filesInput.files ? filesInput.files.length : 0;
+        fileHint.textContent =
+          n === 0 ? "No files selected." : n + " file(s) selected.";
+        btnGo.disabled = n === 0;
+      }
+
+      filesInput.addEventListener("change", updateHint);
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = new FormData();
+        for (const f of filesInput.files) {
+          fd.append("files", f);
+        }
+
+        statusBox.classList.remove("hidden");
+        downloadLink.classList.add("hidden");
+        statusMsg.textContent = "Processing… please wait.";
+        statusDetail.textContent = "";
+        btnGo.disabled = true;
+
+        try {
+          const res = await fetch("/organize", {
+            method: "POST",
+            body: fd,
+          });
+          const data = await res.json();
+
+          if (!res.ok || !data.ok) {
+            statusMsg.textContent = "Something went wrong.";
+            statusDetail.textContent = data.error || JSON.stringify(data, null, 2);
+            btnGo.disabled = false;
+            return;
+          }
+
+          const s = data.stats;
+          statusMsg.textContent = data.message || "Done.";
+          statusDetail.textContent =
+            "Files found: " +
+            s.scanned +
+            "\n" +
+            "Processed: " +
+            s.moved +
+            "\n" +
+            "Skipped: " +
+            s.skipped +
+            "\n" +
+            "Errors: " +
+            s.errors +
+            "\n\n" +
+            (s.details && s.details.length ? s.details.join("\n") : "");
+
+          downloadLink.href = data.download_url;
+          downloadLink.classList.remove("hidden");
+        } catch (err) {
+          statusMsg.textContent = "Network or browser error.";
+          statusDetail.textContent = String(err);
+        } finally {
+          btnGo.disabled = filesInput.files.length === 0;
+        }
+      });
+    </script>
+  </body>
+</html>
